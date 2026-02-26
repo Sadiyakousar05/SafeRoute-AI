@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Tracking {{ username }} - SafeRoute AI{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 500px;
+        width: 100%;
+        border-radius: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="card p-4">
+        <h3>Live Tracking: {{ username }}</h3>
+        <p class="text-muted">You are viewing the real-time location shared by {{ username }}.</p>
+        <div id="map"></div>
+        <div class="mt-3">
+            <p><strong>Last Updated:</strong> <span id="last-updated">{{ latest_pos.timestamp|default:"Just now"
+                    }}</span></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    var lat = {{ latest_pos.latitude|default: 20.5937 }};
+    var lon = {{ latest_pos.longitude|default: 78.9629 }};
+
+    var map = L.map('map').setView([lat, lon], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    var marker = L.marker([lat, lon]).addTo(map).bindPopup("Current location of {{ username }}").openPopup();
+
+    // Auto refresh every 10 seconds
+    setInterval(function () {
+        location.reload();
+    }, 10000);
+</script>
+{% endblock %}

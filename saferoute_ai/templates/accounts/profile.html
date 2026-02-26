@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile - SafeRoute AI{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card p-4">
+                <h2 class="text-center mb-4">My Security Profile</h2>
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-5 text-center border-end">
+                            {% if user.profile_picture %}
+                            <img src="{{ user.profile_picture.url }}" class="rounded-circle mb-3 shadow"
+                                style="width: 180px; height: 180px; object-fit: cover;">
+                            {% else %}
+                            <div class="bg-light text-muted rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3 shadow"
+                                style="width: 180px; height: 180px; border: 2px dashed #ccc;">
+                                <span>Upload Photo</span>
+                            </div>
+                            {% endif %}
+                            <input type="file" name="profile_picture" class="form-control form-control-sm mt-2">
+                        </div>
+                        <div class="col-md-7 ps-md-4">
+                            <div class="mb-3">
+                                <label class="fw-bold">Username</label>
+                                <p class="text-muted">{{ user.username }}</p>
+                            </div>
+                            <div class="mb-3">
+                                <label class="fw-bold">Verified Status</label>
+                                <p>{% if user.is_verified %}<span class="text-success">● Verified</span>{% else %}<span
+                                        class="text-warning">● Pending Verification</span>{% endif %}</p>
+                            </div>
+                            <hr>
+                            <h5>Emergency Contact Information</h5>
+                            <div class="mb-3">
+                                <label class="form-label">Contact Name</label>
+                                <input type="text" name="emergency_name" class="form-control"
+                                    value="{{ user.emergency_contact_name|default:'' }}"
+                                    placeholder="Trusted Contact Name">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Contact Phone</label>
+                                <input type="text" name="emergency_phone" class="form-control"
+                                    value="{{ user.emergency_contact_phone|default:'' }}" placeholder="+1234567890">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 py-2">Save Profile Changes</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

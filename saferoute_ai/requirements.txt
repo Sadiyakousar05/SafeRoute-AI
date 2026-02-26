@@ -1,0 +1,14 @@
+django
+djangorestframework
+pymongo
+pandas
+numpy
+scikit-learn
+twilio
+python-dotenv
+channels
+channels-redis
+gunicorn
+requests
+matplotlib
+seaborn

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-5 text-center">
+    <div class="card p-5">
+        <h1 class="display-4 text-success">✔ Thank You</h1>
+        <p class="lead">Your report has been submitted successfully for admin review. This helps in making the routes
+            safer for everyone.</p>
+        <a href="{% url 'dashboard:dashboard' %}" class="btn btn-primary mt-4">Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

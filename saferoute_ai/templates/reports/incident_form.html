@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Report Incident - SafeRoute AI{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card p-4 shadow-lg border-0" style="border-radius: 20px;">
+                <h3 class="text-center mb-4">📢 Report an Incident</h3>
+
+                {% if error %}
+                <div class="alert alert-danger py-2 small mb-3 animate__animated animate__shakeX">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ error }}
+                </div>
+                {% endif %}
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Crime Type</label>
+                        <select name="crime_type" class="form-select" required>
+                            <option value="Theft">Theft</option>
+                            <option value="Assault">Assault</option>
+                            <option value="Harassment">Harassment</option>
+                            <option value="Unsafe Area">Unsafe Area</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Description</label>
+                        <textarea name="description" class="form-control" rows="3"
+                            placeholder="Describe what happened..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Incident Location</label>
+                        <div class="input-group mb-2">
+                            <span class="input-group-text bg-light">Lat</span>
+                            <input type="text" name="latitude" id="lat" class="form-control" placeholder="Detecting..."
+                                required readonly>
+                            <span class="input-group-text bg-light">Lon</span>
+                            <input type="text" name="longitude" id="lon" class="form-control" placeholder="Detecting..."
+                                required readonly>
+                        </div>
+                        <div id="location-status" class="text-muted small">
+                            <i class="bi bi-geo-alt-fill animate__animated animate__pulse animate__infinite"></i>
+                            Fetching live location...
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="submit-btn" disabled>
+                        Submit Safety Report
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const submitBtn = document.getElementById('submit-btn');
+    const statusText = document.getElementById('location-status');
+
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function (position) {
+            document.getElementById('lat').value = position.coords.latitude;
+            document.getElementById('lon').value = position.coords.longitude;
+
+            statusText.className = "text-success small fw-bold";
+            statusText.innerHTML = '<i class="bi bi-check-circle-fill"></i> Location detected successfully!';
+            submitBtn.disabled = false;
+        }, function (error) {
+            statusText.className = "text-danger small fw-bold";
+            statusText.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> Location access denied or unavailable.';
+            console.error("Geolocation error:", error);
+        }, {
+            enableHighAccuracy: true,
+            timeout: 5000,
+            maximumAge: 0
+        });
+    } else {
+        statusText.innerHTML = '<i class="bi bi-x-circle-fill"></i> Browser does not support geolocation.';
+    }
+</script>
+{% endblock %}

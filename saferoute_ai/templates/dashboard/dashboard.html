@@ -1,0 +1,753 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - SafeRoute AI{% endblock %}
+
+{% block extra_css %}
+<style>
+    #map {
+        height: 550px;
+        width: 100%;
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+        border: 4px solid white;
+    }
+
+    @media (max-width: 991.98px) {
+        #map {
+            height: 400px;
+            margin-bottom: 25px;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        #map {
+            height: 300px;
+        }
+
+        .btn-lg {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+    }
+
+    .risk-indicator {
+        padding: 12px;
+        border-radius: 10px;
+        font-weight: 600;
+        text-align: center;
+        letter-spacing: 0.5px;
+        transition: 0.3s;
+    }
+
+    .risk-low {
+        background: linear-gradient(135deg, #2ecc71, #27ae60);
+        color: white;
+    }
+
+    .risk-medium {
+        background: linear-gradient(135deg, #f1c40f, #f39c12);
+        color: black;
+    }
+
+    .risk-high {
+        background: linear-gradient(135deg, #e74c3c, #c0392b);
+        color: white;
+    }
+
+    .card-sidebar {
+        border-radius: 15px;
+        border: none;
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+    }
+
+    /* Google Maps Style Elements */
+    .origin-pulse {
+        width: 15px;
+        height: 15px;
+        background: #4285f4;
+        border: 3px solid white;
+        border-radius: 50%;
+        box-shadow: 0 0 10px rgba(66, 133, 244, 0.8);
+        position: relative;
+    }
+
+    .origin-pulse::after {
+        content: "";
+        position: absolute;
+        top: -5px;
+        left: -5px;
+        right: -5px;
+        bottom: -5px;
+        border-radius: 50%;
+        border: 2px solid #4285f4;
+        animation: pulse-ring 1.5s infinite;
+    }
+
+    @keyframes pulse-ring {
+        0% {
+            transform: scale(0.5);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(2.5);
+            opacity: 0;
+        }
+    }
+
+    .dest-pin {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transform: translateY(-5px);
+    }
+
+    /* Police Station Icon */
+    .police-icon {
+        background: white;
+        border: 2px solid #1a73e8;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .police-icon i {
+        color: #1a73e8;
+        font-size: 1.2rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row g-4">
+        <div class="col-lg-9 order-2 order-lg-1 position-relative">
+            <!-- Floating Nav HUD (Google Style) -->
+            <div id="nav-hud" class="d-none animate__animated animate__fadeInDown"
+                style="position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1000; width: 90%; max-width: 400px; background: rgba(255, 255, 255, 0.95); border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(10px); padding: 15px;">
+                <div class="d-flex align-items-center">
+                    <div id="next-step-icon" class="me-3 fs-1 text-primary">
+                        <i class="bi bi-compass-fill"></i>
+                    </div>
+                    <div>
+                        <div class="small fw-bold text-muted text-uppercase mb-1">Next Direction</div>
+                        <div id="next-step-text" class="fw-bold fs-5" style="line-height: 1.2;">Starting SafeRoute AI...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Floating Navigation Controls (Bottom) -->
+            <div id="floating-nav-controls" class="d-none animate__animated animate__fadeInUp"
+                style="position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 1000; width: 90%; max-width: 450px;">
+                <div class="card shadow-lg border-0"
+                    style="border-radius: 25px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);">
+                    <div class="card-body p-2">
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary w-100 py-3 fw-bold rounded-pill shadow-sm"
+                                id="start-trip-btn">
+                                <i class="bi bi-play-fill"></i> START TRIP
+                            </button>
+                            <button class="btn btn-outline-success w-100 py-3 fw-bold rounded-pill shadow-sm"
+                                id="google-maps-btn">
+                                <i class="bi bi-geo-fill"></i> GMAPS
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="map"></div>
+        </div>
+        <div class="col-lg-3 order-1 order-lg-2">
+            <div class="card card-sidebar p-3 mb-3 shadow-sm">
+                <h5 class="fw-bold"><i class="bi bi-geo-alt-fill text-primary"></i> Plan Your Journey</h5>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Departure (Auto-detected)</label>
+                    <input type="text" id="origin-input" class="form-control bg-light" value="My Current Location"
+                        readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Destination</label>
+                    <div class="input-group">
+                        <input type="text" id="destination-input" class="form-control"
+                            placeholder="Enter destination...">
+                        <button class="btn btn-primary" id="search-dest-btn"><i class="bi bi-search"></i></button>
+                    </div>
+                </div>
+                <button class="btn btn-primary w-100 py-2 fw-bold mb-3" id="calculate-route-btn">
+                    <i class="bi bi-shield-check"></i> FIND SAFEST ROUTE
+                </button>
+
+                <div id="route-info" class="d-none">
+                    <div class="alert alert-info py-2 small mb-2">
+                        <strong>Safest Path Found:</strong> <span id="route-name">...</span><br>
+                        <strong>Risk Probability:</strong> <span id="route-risk">...</span>
+                    </div>
+
+                    <div id="directions-container" class="bg-white border rounded p-2 mb-2 shadow-sm"
+                        style="max-height: 200px; overflow-y: auto; font-size: 11px;">
+                        <p class="text-muted text-center m-0">Roadmap steps loading...</p>
+                    </div>
+
+                </div>
+
+                <div class="risk-indicator risk-low mb-3" id="risk-level">Current Zone Risk: Low</div>
+
+                <button class="btn btn-outline-primary w-100 py-2 fw-bold mb-2 shadow-sm" id="nearest-police-btn">
+                    <i class="bi bi-shield-shaded"></i> NEAREST POLICE STATION
+                </button>
+
+                <button class="btn btn-danger w-100 py-3 fw-bold mb-3 shadow" id="sos-btn">🚨 TRIGGER SOS</button>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-secondary w-100 btn-sm" id="report-incident-btn">Report
+                        Incident</button>
+                    <button class="btn btn-outline-info w-100 btn-sm share-link-btn">Share My Link</button>
+                </div>
+            </div>
+
+            <div class="card p-3">
+                <h5>Nearby Alerts</h5>
+                <hr>
+                <div id="alerts-list">
+                    <p class="text-muted small">No immediate danger zones nearby.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    var map = L.map('map').setView([20.5937, 78.9629], 5);
+
+    // Premium Google-style tiles (CartoDB Voyager)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20
+    }).addTo(map);
+
+    var userMarker;
+    var routingControl;
+    var currentCoords = [12.9716, 77.5946];
+    var isNavigating = false;
+
+    function updatePosition(position) {
+        var lat = position.coords.latitude;
+        var lon = position.coords.longitude;
+        currentCoords = [lat, lon];
+
+        if (!userMarker) {
+            userMarker = L.marker([lat, lon]).addTo(map).bindPopup("You are here").openPopup();
+            map.setView([lat, lon], 14);
+        } else {
+            userMarker.setLatLng([lat, lon]);
+            if (isNavigating) {
+                map.panTo([lat, lon]);
+            }
+        }
+
+        fetch("{% url 'tracking:update_location' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ latitude: lat, longitude: lon })
+        });
+    }
+
+    if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(updatePosition);
+    }
+
+    // Geocoding Search for Destination
+    document.getElementById('search-dest-btn').addEventListener('click', function () {
+        const query = document.getElementById('destination-input').value;
+        if (!query) return;
+
+        const btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.length > 0) {
+                    const result = data[0];
+                    const lat = parseFloat(result.lat);
+                    const lon = parseFloat(result.lon);
+                    document.getElementById('destination-input').value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                    map.setView([lat, lon], 14);
+
+                    // Add a temporary ripple/pulse effect or just alert
+                    L.popup().setLatLng([lat, lon]).setContent(`<b>Location found:</b><br>${result.display_name}`).openOn(map);
+                } else {
+                    alert("Location not found. Try a more specific name.");
+                }
+            })
+            .catch(err => {
+                console.error("Geocoding Error:", err);
+                alert("Search service currently busy. Please try again.");
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-search"></i>';
+            });
+    });
+
+    // Click to set destination
+    map.on('click', function (e) {
+        const destInput = document.getElementById('destination-input');
+        destInput.value = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+        console.log("Destination set via click:", e.latlng);
+        // Trigger pulse effect or similar if needed
+    });
+
+    // Safest Route Calculation using Leaflet Routing Machine
+    document.getElementById('calculate-route-btn').addEventListener('click', function () {
+        const destValue = document.getElementById('destination-input').value;
+        if (!destValue) { alert("Please enter a destination or click on the map!"); return; }
+
+        if (!currentCoords || !currentCoords[0] || !currentCoords[1]) {
+            alert("❌ LOCATION NOT FOUND\n\nPlease allow location access or wait a moment for the map to find you.");
+            return;
+        }
+
+        const btn = this;
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>CALCULATING...';
+
+        let destCoords;
+        const coordMatch = destValue.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+        if (coordMatch) {
+            destCoords = [parseFloat(coordMatch[1]), parseFloat(coordMatch[2])];
+        } else {
+            console.warn("Invalid coordinates format in destination input. Attempting simulation.");
+            destCoords = [currentCoords[0] + 0.015, currentCoords[1] + 0.015];
+        }
+
+        if (routingControl) map.removeControl(routingControl);
+
+        // Reset Roadmap Panel
+        document.getElementById('directions-container').innerHTML = '<p class="text-center m-0 py-2"><i class="bi bi-hourglass-split animate-spin"></i> Fetching Road Path...</p>';
+
+        // Safety Timeout - Reset button if routing takes too long (e.g. OSRM down)
+        const calcTimeout = setTimeout(() => {
+            if (btn.disabled && btn.innerHTML.includes('CALCULATING')) {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+                document.getElementById('directions-container').innerHTML = '<p class="text-danger text-center m-0">Timeout reaching routing service. Try again.</p>';
+                console.error("Routing Timeout: OSRM service not responding.");
+            }
+        }, 15000);
+
+        try {
+            routingControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(currentCoords[0], currentCoords[1]),
+                    L.latLng(destCoords[0], destCoords[1])
+                ],
+                router: L.Routing.osrmv1({
+                    serviceUrl: 'https://router.project-osrm.org/route/v1'
+                }),
+                routeWhileDragging: false,
+                lineOptions: {
+                    styles: [
+                        { color: '#1a73e8', opacity: 0.1, weight: 14 }, // Outer subtle shadow
+                        { color: '#1a73e8', opacity: 1, weight: 10 },   // Dark Blue Border
+                        { color: '#4285f4', opacity: 1, weight: 6 },    // Google Brand Blue
+                        { color: '#ffffff', opacity: 0.2, weight: 2 }   // Inner light reflection
+                    ]
+                },
+                createMarker: function (i, wp) {
+                    if (i === 0) {
+                        return L.marker(wp.latLng, {
+                            icon: L.divIcon({
+                                className: 'google-origin-icon',
+                                html: '<div class="origin-pulse"></div>',
+                                iconSize: [20, 20],
+                                iconAnchor: [10, 10]
+                            })
+                        }).bindPopup("You are here");
+                    } else {
+                        return L.marker(wp.latLng, {
+                            icon: L.divIcon({
+                                className: 'google-destination-icon',
+                                html: '<div class="dest-pin"><i class="bi bi-geo-alt-fill text-danger" style="font-size: 2.2rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));"></i></div>',
+                                iconSize: [30, 42],
+                                iconAnchor: [15, 38]
+                            })
+                        }).bindPopup("Destination");
+                    }
+                },
+                addWaypoints: false,
+                show: false
+            }).addTo(map);
+
+            routingControl.on('routesfound', function (e) {
+                clearTimeout(calcTimeout);
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+
+                var routes = e.routes;
+                var summary = routes[0].summary;
+                var bounds = L.latLngBounds([currentCoords, destCoords]);
+                map.fitBounds(bounds, { padding: [50, 50] });
+
+                document.getElementById('route-info').classList.remove('d-none');
+                document.getElementById('floating-nav-controls').classList.remove('d-none');
+                document.getElementById('floating-nav-controls').classList.add('animate__fadeInUp');
+
+                const directionsPanel = document.getElementById('directions-container');
+                directionsPanel.innerHTML = `
+                <div class='mb-2 border-bottom pb-1'>
+                    <strong>📍 ROADMAP</strong> <span class='text-muted'>(~${(summary.totalDistance / 1000).toFixed(1)} km)</span>
+                </div>
+                <ol class='ps-3 mb-0' style='line-height: 1.4;'>
+                    ${routes[0].instructions.map(step => `<li class='mb-2'>${step.text}</li>`).join('')}
+                </ol>
+            `;
+
+                fetch("{% url 'dashboard:calculate_route' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({
+                        origin: [parseFloat(currentCoords[0]), parseFloat(currentCoords[1])],
+                        destination: [parseFloat(destCoords[0]), parseFloat(destCoords[1])]
+                    })
+                })
+                    .then(async r => {
+                        const data = await r.json();
+                        if (!r.ok) throw data;
+                        return data;
+                    })
+                    .then(data => {
+                        // Clear existing routing control if any
+                        if (routingControl) map.removeControl(routingControl);
+
+                        // Clear existing manual polylines
+                        if (window.routeLayers) {
+                            window.routeLayers.forEach(l => map.removeLayer(l));
+                        }
+                        window.routeLayers = [];
+
+                        data.routes.forEach(route => {
+                            const isRecommended = route.id === data.recommended_id;
+                            const weight = isRecommended ? 8 : 4;
+                            const opacity = isRecommended ? 1 : 0.6;
+
+                            const polyline = L.polyline(route.points, {
+                                color: route.color,
+                                weight: weight,
+                                opacity: opacity,
+                                dashArray: isRecommended ? null : '10, 10'
+                            }).addTo(map);
+
+                            polyline.bindPopup(`<b>${route.name}</b><br>Risk: ${route.risk.toFixed(1)}%<br>Dist: ${route.distance}km`);
+                            window.routeLayers.push(polyline);
+
+                            if (isRecommended) {
+                                document.getElementById('route-name').innerText = route.name;
+                                document.getElementById('route-risk').innerText = (route.risk * 10).toFixed(1) + "%";
+
+                                const indicator = document.getElementById('risk-level');
+                                if (route.risk < 2) {
+                                    indicator.className = 'risk-indicator risk-low mb-3';
+                                    indicator.innerText = "Cruising: Low Risk Zone";
+                                } else if (route.risk < 5) {
+                                    indicator.className = 'risk-indicator risk-medium mb-3';
+                                    indicator.innerText = "Caution: Medium Risk Zone";
+                                } else {
+                                    indicator.className = 'risk-indicator risk-high mb-3';
+                                    indicator.innerText = "Alert: High Risk Area";
+                                }
+                            }
+                        });
+
+                        // Fit bounds to include all routes
+                        const allPoints = data.routes.flatMap(r => r.points);
+                        map.fitBounds(L.latLngBounds(allPoints), { padding: [50, 50] });
+
+                        document.getElementById('route-info').classList.remove('d-none');
+                        document.getElementById('floating-nav-controls').classList.remove('d-none');
+
+                        // Update directions to show recommendation
+                        const directionsPanel = document.getElementById('directions-container');
+                        directionsPanel.innerHTML = `
+                            <div class='mb-2 border-bottom pb-1'>
+                                <strong class="text-success">✅ RECOMMENDED: ${data.routes.find(r => r.id === data.recommended_id).name}</strong>
+                            </div>
+                            <div class="small text-muted mb-2">We found 3 possible routes. The highlighted green path avoids high-crime hotspots detected by our AI.</div>
+                        `;
+                    })
+                    .catch(err => {
+                        console.error("Safety analysis failed:", err);
+                        alert("Safety analysis failed: " + (err.detail || err.error || "Unknown error"));
+                    });
+            });
+
+            routingControl.on('routingerror', function (e) {
+                clearTimeout(calcTimeout);
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+                document.getElementById('directions-container').innerHTML = '<p class="text-danger text-center m-0 py-2 small fw-bold">❌ Path Not Found. Try again.</p>';
+                alert("❌ ROAD FETCH ERROR\n\nCause: Could not find a road path.\n\nTry clicking a different spot on the map!");
+            });
+
+        } catch (err) {
+            clearTimeout(calcTimeout);
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+            console.error("Routing Control Setup Error:", err);
+            alert("❌ SYSTEM ERROR\n\nFailed to initialize the routing engine. Please refresh the page.");
+        }
+    });
+
+    // Alerts & Incidents Integration
+    var alertMarkers = [];
+    function fetchNearbyAlerts() {
+        fetch("{% url 'reports:incident_list' %}")
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('alerts-list');
+                list.innerHTML = '';
+
+                // Clear old markers
+                alertMarkers.forEach(m => map.removeLayer(m));
+                alertMarkers = [];
+
+                if (data.length === 0) {
+                    list.innerHTML = '<p class="text-muted small">No immediate danger zones nearby.</p>';
+                } else {
+                    data.forEach(inc => {
+                        // Add to sidebar
+                        const div = document.createElement('div');
+                        div.className = 'alert alert-warning py-2 mb-2 small shadow-sm animate__animated animate__fadeIn';
+                        div.innerHTML = `<strong>${inc.crime_type}</strong><br>${inc.description}<br><span class="text-muted" style="font-size:10px">${inc.timestamp}</span>`;
+                        list.appendChild(div);
+
+                        // Add to map
+                        const marker = L.circleMarker([inc.latitude, inc.longitude], {
+                            radius: 10,
+                            fillColor: "#e74c3c",
+                            color: "#c0392b",
+                            weight: 2,
+                            opacity: 1,
+                            fillOpacity: 0.6
+                        }).addTo(map).bindPopup(`<b>DANGER: ${inc.crime_type}</b><br>${inc.description}`);
+                        alertMarkers.push(marker);
+                    });
+                }
+            })
+            .catch(err => console.error("Alert Fetch Error:", err));
+    }
+
+    var policeMarkers = [];
+    function fetchPoliceStations() {
+        fetch("{% url 'reports:police_stations' %}")
+            .then(r => r.json())
+            .then(data => {
+                // Clear old markers
+                policeMarkers.forEach(m => map.removeLayer(m));
+                policeMarkers = [];
+
+                data.forEach(station => {
+                    const marker = L.marker([station.latitude, station.longitude], {
+                        icon: L.divIcon({
+                            className: 'police-icon',
+                            html: '<i class="bi bi-shield-shaded"></i>',
+                            iconSize: [30, 30],
+                            iconAnchor: [15, 15]
+                        })
+                    }).addTo(map).bindPopup(`<b>${station.name}</b><br>${station.address}<br>📞 ${station.contact_number}`);
+                    policeMarkers.push(marker);
+                });
+            })
+            .catch(err => console.error("Police Station Fetch Error:", err));
+    }
+
+    // Initial fetch and set interval
+    fetchNearbyAlerts();
+    fetchPoliceStations();
+    setInterval(fetchNearbyAlerts, 20000);
+    setInterval(fetchPoliceStations, 60000); // Less frequent for static stations
+
+    // Find Nearest Police Station
+    document.getElementById('nearest-police-btn').addEventListener('click', function () {
+        if (!currentCoords || policeMarkers.length === 0) {
+            alert("Location or police data not available yet. Please wait.");
+            return;
+        }
+
+        let nearest = null;
+        let minDistance = Infinity;
+
+        policeMarkers.forEach(marker => {
+            const pos = marker.getLatLng();
+            const dist = map.distance(currentCoords, pos);
+            if (dist < minDistance) {
+                minDistance = dist;
+                nearest = marker;
+            }
+        });
+
+        if (nearest) {
+            map.setView(nearest.getLatLng(), 16);
+            nearest.openPopup();
+
+            // Draw a quick temporary line from user to station
+            if (window.nearestLine) map.removeLayer(window.nearestLine);
+            window.nearestLine = L.polyline([currentCoords, nearest.getLatLng()], {
+                color: '#1a73e8',
+                dashArray: '5, 10',
+                weight: 2
+            }).addTo(map);
+
+            // Auto-remove line after 10 seconds
+            setTimeout(() => {
+                if (window.nearestLine) map.removeLayer(window.nearestLine);
+            }, 10000);
+        } else {
+            alert("No police stations found in the database. Please contact emergency services directly.");
+        }
+    });
+
+    // Navigation Buttons
+    document.getElementById('report-incident-btn').addEventListener('click', function () {
+        location.href = "{% url 'reports:report_incident' %}";
+    });
+
+    document.getElementById('google-maps-btn').addEventListener('click', function () {
+        const destName = document.getElementById('destination-input').value;
+        const gMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${currentCoords[0]},${currentCoords[1]}&destination=${encodeURIComponent(destName)}&travelmode=walking`;
+        window.open(gMapsUrl, '_blank');
+    });
+
+    // SOS Button
+    document.getElementById('sos-btn').addEventListener('click', function () {
+        if (confirm("Send SOS alert to your emergency contacts?")) {
+            const sendSOS = (lat, lon) => {
+                fetch("{% url 'sos:trigger_sos' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ latitude: lat, longitude: lon })
+                })
+                    .then(r => r.json())
+                    .then(d => alert("🚨 SOS ALERT SENT!\n\nHelp is on the way. Your live tracking link has been sent to your emergency contacts."))
+                    .catch(err => alert("SOS failed: " + err.message));
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => sendSOS(pos.coords.latitude, pos.coords.longitude),
+                    (err) => {
+                        console.warn("Geolocation failed for SOS, using last known position.");
+                        sendSOS(currentCoords[0], currentCoords[1]);
+                    },
+                    { timeout: 5000 }
+                );
+            } else {
+                sendSOS(currentCoords[0], currentCoords[1]);
+            }
+        }
+    });
+
+    // Tracking Link
+    document.querySelector('.share-link-btn').addEventListener('click', function () {
+        const btn = this;
+        const originalText = btn.innerText;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+        fetch("{% url 'tracking:get_link' %}")
+            .then(async r => {
+                const data = await r.json();
+                if (!r.ok) throw new Error(data.error || "Server error");
+                return data;
+            })
+            .then(d => {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(d.link).then(() => {
+                        btn.classList.replace('btn-outline-info', 'btn-success');
+                        btn.innerText = "SENT TO CONTACT & COPIED!";
+                        setTimeout(() => {
+                            btn.classList.replace('btn-success', 'btn-outline-info');
+                            btn.innerText = originalText;
+                            btn.disabled = false;
+                        }, 4000);
+                    }).catch(err => {
+                        alert("Link sent to your emergency contact!\n\nPlease also copy it manually: " + d.link);
+                        btn.innerText = originalText;
+                        btn.disabled = false;
+                    });
+                } else {
+                    alert("Link sent to your emergency contact!\n\nPlease also copy it manually: " + d.link);
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                console.error("Link Error:", err);
+                alert("Tracking Link Failed: " + err.message);
+                btn.innerText = originalText;
+                btn.disabled = false;
+            });
+    });
+
+    // Navigation Mode Toggle
+    document.getElementById('start-trip-btn').addEventListener('click', function () {
+        isNavigating = !isNavigating;
+        const btn = this;
+        const hud = document.getElementById('nav-hud');
+
+        if (isNavigating) {
+            btn.innerHTML = '<i class="bi bi-stop-fill"></i> END TRIP';
+            btn.className = 'btn btn-outline-danger w-100 py-2 fw-bold';
+            map.setZoom(18); // Zoom in for navigation
+            map.panTo(currentCoords);
+
+            // Show Floating HUD
+            hud.classList.remove('d-none');
+            hud.classList.add('animate__slideInDown');
+
+            // Populate HUD with first instruction if available
+            const instructions = document.getElementById('directions-container').querySelectorAll('li');
+            if (instructions.length > 0) {
+                document.getElementById('next-step-text').innerText = instructions[0].innerText;
+            }
+
+            // Add a visual indicator banner (Original)
+            const banner = document.createElement('div');
+            banner.id = 'nav-banner';
+            banner.className = 'alert alert-primary text-center fw-bold animate__animated animate__slideInDown';
+            banner.style = 'position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; width: 80%; max-width: 400px; border-radius: 30px; border: 2px solid white; box-shadow: 0 4px 15px rgba(0,0,0,0.2);';
+            banner.innerHTML = '<i class="bi bi-compass animate-spin"></i> NAVIGATING SAFEST ROUTE';
+            document.body.appendChild(banner);
+        } else {
+            btn.innerHTML = '<i class="bi bi-play-fill"></i> START TRIP';
+            btn.className = 'btn btn-primary w-100 py-2 fw-bold';
+
+            // Hide Floating HUD
+            hud.classList.add('d-none');
+
+            const banner = document.getElementById('nav-banner');
+            if (banner) banner.remove();
+            map.setZoom(14);
+        }
+    });
+</script>
+{% endblock %}

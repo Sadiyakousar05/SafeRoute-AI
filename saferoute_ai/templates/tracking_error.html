@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}404 - Not Found{% endblock %}
+{% block content %}
+<div class="container text-center mt-5">
+    <div class="card p-5 bg-dark text-white border-danger shadow-lg">
+        <h1 class="display-1 text-danger">404</h1>
+        <h2 class="mb-4">Link Expired or Invalid</h2>
+        <p class="lead">{{ message|default:"The live tracking link you are trying to access is either expired, invalid,
+            or has been deactivated by the user." }}</p>
+        <div class="mt-4">
+            <a href="{% url 'dashboard:dashboard' %}" class="btn btn-primary btn-lg">Go to Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

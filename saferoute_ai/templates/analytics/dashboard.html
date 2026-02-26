@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}AI Analytics - SafeRoute AI{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2>AI Analytics Dashboard</h2>
+    <hr>
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card p-4">
+                <h5 class="text-center">Crime Distribution by Type</h5>
+                <canvas id="crimeChart"></canvas>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card p-4">
+                <h5 class="text-center">Model Performance</h5>
+                <div class="text-center mt-5">
+                    <h1 class="display-1 text-primary">{{ accuracy|floatformat:2 }}</h1>
+                    <p class="lead">Overall Accuracy</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('crimeChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: ['Safe', 'Theft', 'Assault', 'Harassment'],
+            datasets: [{
+                data: {{ data| safe |default: "[0,0,0,0]"
+        }
+    },
+        backgroundColor: ['#2ecc71', '#e74c3c', '#f1c40f', '#3498db']
+            }]
+        }
+    });
+</script>
+{% endblock %}

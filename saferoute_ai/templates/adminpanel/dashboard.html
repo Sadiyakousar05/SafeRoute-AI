@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - SafeRoute AI{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2 class="mb-4">Admin Control Center</h2>
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-primary text-white p-3">
+                <h3>{{ users_count }}</h3>
+                <p>Registered Users</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-danger text-white p-3">
+                <h3>{{ sos_count }}</h3>
+                <p>SOS Alerts Triggered</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-warning text-dark p-3">
+                <h3>{{ incidents_count }}</h3>
+                <p>Total Incidents Reported</p>
+            </div>
+        </div>
+    </div>
+
+    <h3>Pending Incidents</h3>
+    <table class="table card">
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for incident in pending_incidents %}
+            <tr>
+                <td>{{ incident.username }}</td>
+                <td>{{ incident.crime_type }}</td>
+                <td>{{ incident.latitude }}, {{ incident.longitude }}</td>
+                <td>
+                    <a href="{% url 'adminpanel:approve_incident' incident.id %}"
+                        class="btn btn-success btn-sm">Approve</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4" class="text-center">No pending incidents.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
